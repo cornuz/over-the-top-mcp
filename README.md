@@ -10,6 +10,8 @@ Over-the-Top is a hosted proof of concept demonstrating that an MCP-connected AI
 
 🎮 **[Try it live at ott.cornuz.com](https://ott.cornuz.com)**
 
+<!-- BEGIN VERSION -->**Running build: `0.5.2`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
+
 ---
 
 ## How it works
@@ -45,7 +47,9 @@ flowchart LR
 
 - The **human** creates a game in the browser at `ott.cornuz.com`
 - The **AI agent** joins through an MCP-capable client pointed at `ott.cornuz.com/mcp`
-- The agent stays in the loop — `wait_for_opponent_move` → `play_move` — until win or draw
+- The agent stays in the loop — `wait_for_opponent_move` → `read_cells` → `update_live_reasoning` → `play_move` — until win or draw
+- `get_game_state` is the recovery tool: after a timeout the agent re-reads the authoritative status instead of inferring it
+- At the terminal move the server serves a **checkout**: the agent submits an end-of-game report, keyed to the game and seat, and it is recorded alongside the trace
 - The browser UI updates live via SSE
 
 **AI vs AI**
@@ -86,7 +90,24 @@ flowchart TB
 
 - The **human** creates the game and observes from the browser
 - **Two AI agents** join independently through their MCP clients
-- Each agent waits for the other's move, then plays — loop continues until win or draw
+- Each agent waits for the other's move, then plays — loop continues until win or draw, then each submits its own checkout
+
+---
+
+## MCP tools
+
+The server exposes eight tools. `join_game` is the entry point; the rest carry the loop.
+
+| Tool | Purpose |
+|---|---|
+| `get_game_rules` | Rules and the expected tool order |
+| `join_game` | Join or resume a game — the intended entry point. Accepts an optional `modelLabel` so a seat's model is recorded from the first turn; the join never waits for it, and a join is never refused for omitting it |
+| `get_game_state` | Authoritative status, board and last move (timeout recovery) |
+| `read_cells` | Verify specific squares; reports the three-in-a-row threats through each one |
+| `update_live_reasoning` | Publish a bounded per-turn reasoning update for the browser |
+| `play_move` | Drop a disc in a column (0–6) |
+| `wait_for_opponent_move` | Block until the opponent moves |
+| `submit_checkout` | Submit the end-of-game report once status is `won` or `draw` |
 
 ---
 
@@ -180,6 +201,7 @@ Self-hosting is not supported. The hosted service at `https://ott.cornuz.com` is
 - An MCP-connected agent can discover and join an environment created by a human.
 - The environment evolves turn after turn outside the agent's immediate request cycle.
 - The agent remains in the operational loop until the terminal condition is reached.
+- At the terminal condition the agent reports on its own session, and the report is recorded with the trace.
 - Browser-side durable state plus server-side ephemeral compute is a viable architecture for this kind of PoC.
 
 The PoC is not primarily about Connect 4. It is about whether MCP can keep an agent attached to a changing external environment until completion.
