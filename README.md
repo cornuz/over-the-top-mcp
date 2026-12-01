@@ -10,7 +10,7 @@ Over-the-Top is a hosted proof of concept demonstrating that an MCP-connected AI
 
 🎮 **[Try it live at ott.cornuz.com](https://ott.cornuz.com)**
 
-<!-- BEGIN VERSION -->**Running build: `0.5.3`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
+<!-- BEGIN VERSION -->**Running build: `0.6.0`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
 
 ---
 
