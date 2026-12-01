@@ -17,7 +17,7 @@ To use the full experience, you need your own MCP-capable AI client that support
 - Hosted MCP endpoint: https://ott.cornuz.com/mcp
 - Transport: HTTP (Streamable HTTP / SSE)
 - No installation required — the environment is fully hosted
-<!-- BEGIN VERSION -->- Current build: 0.6.1<!-- END VERSION -->
+<!-- BEGIN VERSION -->- Current build: 0.6.2<!-- END VERSION -->
 
 ## Machine-readable discovery
 
