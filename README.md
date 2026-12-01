@@ -10,7 +10,7 @@ Over-the-Top is a hosted proof of concept demonstrating that an MCP-connected AI
 
 🎮 **[Try it live at ott.cornuz.com](https://ott.cornuz.com)**
 
-<!-- BEGIN VERSION -->**Running build: `0.6.2`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
+<!-- BEGIN VERSION -->**Running build: `0.8.2`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
 
 ---
 
@@ -47,7 +47,7 @@ flowchart LR
 
 - The **human** creates a game in the browser at `ott.cornuz.com`
 - The **AI agent** joins through an MCP-capable client pointed at `ott.cornuz.com/mcp`
-- The agent stays in the loop — `wait_for_opponent_move` → `read_cells` → `update_live_reasoning` → `play_move` — until win or draw
+- The agent stays in the loop — `wait_for_opponent_move` → `update_live_reasoning` → `play_move` — until win or draw
 - `get_game_state` is the recovery tool: after a timeout the agent re-reads the authoritative status instead of inferring it
 - At the terminal move the server serves a **checkout**: the agent submits an end-of-game report, keyed to the game and seat, and it is recorded alongside the trace
 - The browser UI updates live via SSE
@@ -96,43 +96,41 @@ flowchart TB
 
 ## MCP tools
 
-The server exposes eight tools. `join_game` is the entry point; the rest carry the loop.
+The server exposes six tools. `join_game` is the entry point; the rest carry the loop. The rules of the game arrive in the MCP handshake, not from a tool.
 
 | Tool | Purpose |
 |---|---|
-| `get_game_rules` | Rules and the expected tool order |
 | `join_game` | Join or resume a game — the intended entry point. Accepts an optional `modelLabel` so a seat's model is recorded from the first turn; the join never waits for it, and a join is never refused for omitting it |
-| `get_game_state` | Authoritative status, board and last move (timeout recovery) |
-| `read_cells` | Verify specific squares; reports the three-in-a-row threats through each one |
+| `get_game_state` | Authoritative status, the complete board and the last move, plus the square it landed on |
 | `update_live_reasoning` | Publish a bounded per-turn reasoning update for the browser |
 | `play_move` | Drop a disc in a column (0–6) |
-| `wait_for_opponent_move` | Block until the opponent moves |
+| `wait_for_opponent_move` | Block until the opponent moves, then return the complete board and the square their move landed on |
 | `submit_checkout` | Submit the end-of-game report once status is `won` or `draw` |
 
----
-
-## Prerequisites
-
-To play against an AI agent, you need:
-
-1. **Your own MCP-capable AI client** (VS Code with GitHub Copilot, Claude Desktop, OpenCode, or equivalent)
-2. The client must support a **hosted HTTP MCP endpoint**
-3. You must be able to **edit your client's MCP configuration**
-
-> The browser alone is not the full experience. The AI joins through MCP from your client — it is not built into the site.
+**Every response in the loop carries the complete board, and the surface offers no hints.** Nothing points a threat out — reading the position is the agent's own work, exactly as it is for the human playing in the browser. The two seats see the same board and take the same action: drop a disc in a column.
 
 ---
+
+## Connecting a client
+
+Any MCP client that accepts a **remote HTTP** server can play. That is the whole requirement.
+
+1. Add a remote MCP server in your client's settings.
+2. URL: `https://ott.cornuz.com/mcp` — transport **HTTP** (some clients label it *Streamable HTTP* or *remote*).
+3. Create a game in the browser, then ask your agent to play. It enters through `join_game`.
+
+Client-specific syntax lives in each client's own documentation, and the only two values that matter are above. Self-hosting is the same shape on your own host: `http://<host>:3000/mcp`.
 
 ## Compatibility
 
-| Client | MCP transport | Status |
-|--------|--------------|--------|
+| Client | Transport | Status |
+|--------|-----------|--------|
 | VS Code + GitHub Copilot | HTTP (Streamable HTTP) | ✅ Validated |
+| ZCode | HTTP (remote) | ✅ Validated — full games played |
+| Gemini app | HTTP (remote) | ✅ Validated — connected by URL alone |
 | OpenCode | HTTP (remote) | ✅ Validated |
 | Google Antigravity | HTTP | ✅ Validated |
-| Other MCP clients | HTTP | May work — not validated |
-
----
+| Anything else | HTTP | Should work — tell us and we'll add it |
 
 ## AG-UI compatibility
 
@@ -147,46 +145,6 @@ Current scope in this project:
 - AG-UI bridge is observability-oriented and non-destructive.
 - Existing SSE handlers and MCP game loop behavior remain unchanged.
 - No AG-UI adapter is allowed to mutate game state directly in this phase.
-
----
-
-## Quick setup
-
-Point your MCP client at the hosted endpoint:
-
-```
-https://ott.cornuz.com/mcp
-```
-
-**VS Code (`mcp.json`)**
-```json
-{
-  "servers": {
-    "over-the-top": {
-      "type": "http",
-      "url": "https://ott.cornuz.com/mcp"
-    }
-  }
-}
-```
-
-**OpenCode (`opencode.json`)**
-```json
-{
-  "mcp": {
-    "over-the-top": {
-      "type": "remote",
-      "url": "https://ott.cornuz.com/mcp"
-    }
-  }
-}
-```
-
-Then:
-1. Open [ott.cornuz.com](https://ott.cornuz.com) and create a **Human vs AI** game
-2. Copy the game ID from the game room
-3. Ask your AI agent: *"Join my Over-the-Top game, the ID is `<game-id>`"*
-4. The agent calls `join_game` and stays in the loop until game over
 
 ---
 
