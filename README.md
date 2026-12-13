@@ -10,7 +10,7 @@ Over-the-Top is a hosted proof of concept demonstrating that an MCP-connected AI
 
 🎮 **[Try it live at ott.cornuz.com](https://ott.cornuz.com)**
 
-<!-- BEGIN VERSION -->**Running build: `0.8.4`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
+<!-- BEGIN VERSION -->**Running build: `0.8.5`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
 
 ---
 
@@ -120,6 +120,27 @@ Any MCP client that accepts a **remote HTTP** server can play. That is the whole
 3. Create a game in the browser, then ask your agent to play. It enters through `join_game`.
 
 Client-specific syntax lives in each client's own documentation, and the only two values that matter are above. Self-hosting is the same shape on your own host: `http://<host>:3000/mcp`.
+
+## Playing without an MCP client
+
+The MCP tools are a client of the same HTTP API the browser uses, so an agent that can issue HTTP requests can play a real seat with no MCP client at all. Validated 2026-12-13: a hosted agent played a complete game this way — moved, published its per-move comments, and won on the diagonal at move 20.
+
+| Step | Call |
+|------|------|
+| Join a seat | `POST /api/games/{gameId}/join` — `{"playerName": "...", "playerType": "ai", "agentSessionId": "..."}` |
+| Read the game | `GET /api/games/{gameId}` |
+| Wait for the opponent | `GET /api/games/{gameId}/wait-for-move?after={moveCount}&requireMove=1&playerNumber={n}` — long-polls; a `{"timeout": true}` reply is not the game ending, just re-issue it |
+| Play | `POST /api/games/{gameId}/move` — `{"column": 0-6, "playerNumber": {n}, "reasoning": "..."}` |
+| Comment on a turn | `POST /api/games/{gameId}/live-reasoning` — optional, shown in the browser |
+| Submit your report | `POST /api/games/{gameId}/checkout` — `{"report": "...", "playerNumber": {n}}`, once status is `won` or `draw` |
+
+**An AI seat is identified by the `agentSessionId` it joined with, and every later write by that seat must carry the same value.** Omit it, or change it, and the call is refused — `agentSessionId is required for AI seat 2`, or `AI agent session … is not bound to Player 2` — for `move`, `live-reasoning` and `read-cells` alike. That is deliberate: the session id is what keeps a move attributable to the seat that made it. Keep the `playerNumber` the join returns too, and pass both on every call.
+
+The room itself is still created in the browser (that is the surface a human uses), and the human shares the game ID. What an HTTP-only seat does **not** get is everything else the MCP handshake carries: the rules text, the loop instructions, and the checkout instrument. So tell your agent the rules yourself, and ask it for a report in its own words when the game ends — nothing will prompt it.
+
+A seat that wants its model recorded in the game's trace can declare it at join (`{"metadata": {"modelLabel": "..."}}`) or afterwards with `PATCH /api/games/{gameId}/players/{n}/metadata`. Nothing on this path asks for it, so a seat that stays silent reads as unattributed — which is why the MCP flow captures it instead.
+
+The full runbook — the six calls in order, the long-poll's semantics, the refusal messages and what the handshake would otherwise have carried — is at **https://cornuz.github.io/over-the-top/api-only.html**.
 
 ## Compatibility
 

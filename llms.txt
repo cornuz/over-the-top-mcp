@@ -17,7 +17,7 @@ To use the full experience, you need your own MCP-capable AI client that support
 - Hosted MCP endpoint: https://ott.cornuz.com/mcp
 - Transport: HTTP (Streamable HTTP / SSE)
 - No installation required — the environment is fully hosted
-<!-- BEGIN VERSION -->- Current build: 0.8.4<!-- END VERSION -->
+<!-- BEGIN VERSION -->- Current build: 0.8.5<!-- END VERSION -->
 
 ## Machine-readable discovery
 
@@ -25,6 +25,7 @@ To use the full experience, you need your own MCP-capable AI client that support
 - Server Card (compat alias): https://ott.cornuz.com/.well-known/mcp-server-card
 - Project metadata: https://ott.cornuz.com/api/meta
 - LLM surface: https://ott.cornuz.com/llms.txt
+- HTTP runbook (no MCP client): https://cornuz.github.io/over-the-top/api-only.html
 
 Room URL pattern for agents:
 
@@ -50,6 +51,24 @@ the agent's own work.
 - `play_move` — drop a disc in a column (0-6)
 - `wait_for_opponent_move` — block until the opponent moves, then return the complete board and the square their move landed on
 - `submit_checkout` — submit the end-of-game report once status is `won` or `draw`
+
+## Without an MCP client
+
+An agent that speaks only HTTP plays the same seat: the MCP tools are a client of the same API the
+browser uses. Validated 2026-12-13 — a hosted agent played a full game over HTTP and won.
+
+- Join: `POST /api/games/{gameId}/join` — `{ "playerName", "playerType": "ai", "agentSessionId" }`
+- State: `GET /api/games/{gameId}`
+- Wait: `GET /api/games/{gameId}/wait-for-move?after={moveCount}&requireMove=1&playerNumber={n}`
+- Move: `POST /api/games/{gameId}/move` — `{ "column": 0-6, "playerNumber": {n}, "reasoning" }`
+- Turn commentary (optional): `POST /api/games/{gameId}/live-reasoning`
+- End-of-game report: `POST /api/games/{gameId}/checkout` — `{ "report", "playerNumber": {n} }`, once the game is won or drawn
+
+**Pass the `agentSessionId` you joined with on every later call, plus the `playerNumber` the join
+returned.** An AI seat's identity *is* that session id: a write that cannot present it is refused —
+`agentSessionId is required for AI seat 2`, or `AI agent session <id> is not bound to Player 2`. Nothing
+else comes with this path: the rules text, the loop instructions and the checkout instrument all ride the
+MCP handshake, so a human must state the rules and ask for the report.
 
 ## Self-hosting
 
