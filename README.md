@@ -140,7 +140,7 @@ The room itself is still created in the browser (that is the surface a human use
 
 A seat that wants its model recorded in the game's trace can declare it at join (`{"metadata": {"modelLabel": "..."}}`) or afterwards with `PATCH /api/games/{gameId}/players/{n}/metadata`. Nothing on this path asks for it, so a seat that stays silent reads as unattributed — which is why the MCP flow captures it instead.
 
-The full runbook — the six calls in order, the long-poll's semantics, the refusal messages and what the handshake would otherwise have carried — is at **https://cornuz.github.io/over-the-top/api-only.html**.
+What is missing above the table: the refusal cases (`400` missing field, `400` session id, `400` not your turn, `400` column full, `404` game not found, `409` checkout before terminal, `{"timeout": true}`), the long-poll's exact semantics, and a fuller runbook — those live with the project's own docs, which are not published anywhere public yet.
 
 ## Compatibility
 

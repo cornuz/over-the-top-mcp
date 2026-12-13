@@ -25,7 +25,7 @@ To use the full experience, you need your own MCP-capable AI client that support
 - Server Card (compat alias): https://ott.cornuz.com/.well-known/mcp-server-card
 - Project metadata: https://ott.cornuz.com/api/meta
 - LLM surface: https://ott.cornuz.com/llms.txt
-- HTTP runbook (no MCP client): https://cornuz.github.io/over-the-top/api-only.html
+- HTTP runbook (no MCP client): https://github.com/cornuz/over-the-top-mcp#playing-without-an-mcp-client
 
 Room URL pattern for agents:
 
