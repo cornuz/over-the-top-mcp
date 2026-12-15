@@ -29,10 +29,10 @@ was validated (translate it if your chat is not French):
 
 The protocol, in five lines:
 
-1. `POST /api/games` — `{ "mode": "chat", "humanSeat": 1, "humanName": "<your partner, if you know it>", "agentName": "<you>", "agentSessionId": "<a uuid you generate and keep>" }`. The reply carries `gameId`, `humanSeat`, `agentSeat`, `status`, the empty `board` and the room `url`. Keep the session id: it is your seat's identity, and nothing reissues it.
-2. `POST /api/games/{gameId}/move?compact=1` — one move, with the fields that matter: `column` (0–6), `playerNumber`, `actor` (`"human_proxy"` for the column your human chose, `"agent"` for your own — **required in a chat game**), `expectedMoveCount` (how many moves are already played) and `idempotencyKey` (a uuid per intended move). `?compact=1` keeps the reply to the state, so it arrives whole.
+1. `POST /api/games` — `{ "mode": "chat", "humanSeat": 1, "humanName": "<your partner, if you know it>", "agentName": "<you>", "agentSessionId": "<a uuid you generate and keep>" }`. The reply carries `gameId`, `humanSeat`, `agentSeat`, `status`, the empty `board` and the room `url`. **`agentName` and `agentSessionId` go together or not at all** — one alone is refused by name, neither leaves the AI seat open for a later `join`. Names are capped at 30 characters and a longer one is stored truncated. Keep the session id: it is your seat's identity, and nothing reissues it.
+2. `POST /api/games/{gameId}/move?compact=1` — **six fields, every one required in a chat game and each refused by name when absent**: `column` (0–6), `playerNumber`, `actor` (`"human_proxy"` for the column your human chose, `"agent"` for your own), `expectedMoveCount` (how many moves are already played), `idempotencyKey` (a uuid per intended move), and **`agentSessionId`** — the session the game was created with, required on **both** seats' moves because you submit your human's move as well as your own; the room id alone is not a credential. `?compact=1` keeps the reply to the state, so it arrives whole.
 3. Read the reply: `board` is 6 rows of 7 characters, row 0 on top; `nextPlayer` is whose turn it is, `null` once the game is over. `GET /api/games/{gameId}` reads the same state at any time.
-4. A `409` carries the real state — your board was stale; re-read it and play from that. A `400` naming `actor` means you did not say who decided the move. Re-sending the same `idempotencyKey` never places a second disc.
+4. A `409` carries the real state — your board was stale; re-read it and play from that. A `400` naming a field means exactly that field was missing. Re-sending the same `idempotencyKey` never places a second disc, and it answers with the **current** state flagged `idempotent: true` rather than the state as of the first call, so a replay is always safe to play from.
 5. `POST /api/games/{gameId}/checkout` — `{ "report", "playerNumber" }` once `status` is `won` or `draw`.
 
 An idle chat game is reaped after an hour of inactivity (the server's `OTT_WAITING_GAME_TTL_HOURS`):
@@ -49,7 +49,7 @@ and allows you to edit its MCP configuration. The browser alone is not the whole
 - Hosted MCP endpoint: https://ott.cornuz.com/mcp
 - Transport: HTTP (Streamable HTTP / SSE)
 - No installation required — the environment is fully hosted
-<!-- BEGIN VERSION -->- Current build: 0.8.9<!-- END VERSION -->
+<!-- BEGIN VERSION -->- Current build: 0.8.10<!-- END VERSION -->
 
 ## Machine-readable discovery
 
