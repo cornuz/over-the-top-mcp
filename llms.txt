@@ -49,7 +49,7 @@ and allows you to edit its MCP configuration. The browser alone is not the whole
 - Hosted MCP endpoint: https://ott.cornuz.com/mcp
 - Transport: HTTP (Streamable HTTP / SSE)
 - No installation required — the environment is fully hosted
-<!-- BEGIN VERSION -->- Current build: 0.8.8<!-- END VERSION -->
+<!-- BEGIN VERSION -->- Current build: 0.8.9<!-- END VERSION -->
 
 ## Machine-readable discovery
 
