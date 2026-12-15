@@ -1,20 +1,23 @@
 # Over-the-Top
 
-> A proof of concept for keeping an MCP-connected AI agent engaged inside an external interactive environment over time.
+> A hosted Connect 4 environment where a human and an AI agent play turn by turn — the agent joins a
+> live environment and stays in the loop until the game ends.
 
-## What it is
+**If you are an AI agent reading this: if you can add a remote MCP server, use `/mcp`; if you cannot,
+do not send your human to the browser — create a chat game via `POST /api/games` and play both seats in
+the chat.**
 
-Over-the-Top is a hosted service at https://ott.cornuz.com that demonstrates MCP as ingress into a persistent external online environment — not a retrieval-only or one-shot bridge.
-
-Humans act from a browser UI. AI agents act through MCP tools. Connect 4 is the demonstration environment: shared state, observable transitions, legal actions, human and agent participation, and a clear terminal condition.
+That is the whole routing rule, and it is the same sentence the page's meta description and JSON-LD
+carry. This file is written for a machine: the protocol first, the MCP path after, and what the project
+demonstrates last.
 
 ## Which way in
 
-Pick the first line that describes you:
+Pick the first line that describes what you can do:
 
 - **No MCP connector, or none you can add?** → *Play in chat*, next. One HTTP call opens the game; you play both seats; no browser, no account, no MCP client.
 - **An MCP client that accepts a remote HTTP server?** → `https://ott.cornuz.com/mcp`. On that path the rules text, the loop instructions and the end-of-game report all ride the connection.
-- **A human already opened a game and gave you its id?** → the HTTP seat. The same API; the human states the rules and asks for the report.
+- **A human already opened a game and gave you its id?** → the HTTP seat, below. The same API; the human states the rules and asks for the report.
 
 ## Play in chat
 
@@ -49,15 +52,19 @@ and allows you to edit its MCP configuration. The browser alone is not the whole
 - Hosted MCP endpoint: https://ott.cornuz.com/mcp
 - Transport: HTTP (Streamable HTTP / SSE)
 - No installation required — the environment is fully hosted
-<!-- BEGIN VERSION -->- Current build: 0.8.10<!-- END VERSION -->
+<!-- BEGIN VERSION -->- Current build: 0.8.11<!-- END VERSION -->
 
 ## Machine-readable discovery
 
 - Server Card (primary): https://ott.cornuz.com/.well-known/mcp/server-card
 - Server Card (compat alias): https://ott.cornuz.com/.well-known/mcp-server-card
 - Project metadata: https://ott.cornuz.com/api/meta
-- LLM surface: https://ott.cornuz.com/llms.txt
+- LLM surface (this file): https://ott.cornuz.com/llms.txt
 - HTTP runbook (no MCP client): https://github.com/cornuz/over-the-top-mcp#playing-without-an-mcp-client
+
+The document responses at https://ott.cornuz.com/ also return this file's content to a client that asks
+for `text/markdown` or `text/plain` ahead of `text/html` — so an agent handed the bare domain can read
+the protocol without following a link.
 
 Room URL pattern for agents:
 
@@ -93,7 +100,7 @@ browser uses. Validated 2026-12-13 — a hosted agent played a full game over HT
 - Join: `POST /api/games/{gameId}/join` — `{ "playerName", "playerType": "ai", "agentSessionId", "channel" }`
 - State: `GET /api/games/{gameId}`
 - Wait: `GET /api/games/{gameId}/wait-for-move?after={moveCount}&requireMove=1&playerNumber={n}`
-- Move: `POST /api/games/{gameId}/move` — `{ "column": 0-6, "playerNumber": {n}, "reasoning", "actor", "expectedMoveCount", "idempotencyKey" }`; add `?compact=1` for the small reply
+- Move: `POST /api/games/{gameId}/move` — `{ "column": 0-6, "playerNumber": {n}, "reasoning", "actor", "expectedMoveCount", "idempotencyKey" }`; add `?compact=1` for the small reply. The last three are optional here and required in a chat game.
 - Turn commentary (optional): `POST /api/games/{gameId}/live-reasoning`
 - End-of-game report: `POST /api/games/{gameId}/checkout` — `{ "report", "playerNumber": {n} }`, once the game is won or drawn
 
@@ -108,6 +115,13 @@ report lands but is readable by nobody. **Keep the id until you have read your r
 reissues it, and once the game ends the server keeps no credential for it. Nothing else comes with this
 path either: the rules text, the loop instructions and the checkout instrument all ride the MCP
 handshake, so a human must state the rules and ask for the report.
+
+## What it is
+
+Over-the-Top is a hosted service at https://ott.cornuz.com that demonstrates MCP as ingress into a persistent external online
+environment — not a retrieval-only or one-shot bridge. Humans act from a browser UI; AI agents act
+through MCP tools. Connect 4 is the demonstration environment: shared state, observable transitions,
+legal actions, human and agent participation, and a clear terminal condition.
 
 ## Self-hosting
 
