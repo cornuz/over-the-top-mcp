@@ -10,7 +10,7 @@ Over-the-Top is a hosted proof of concept demonstrating that an MCP-connected AI
 
 🎮 **[Try it live at ott.cornuz.com](https://ott.cornuz.com)**
 
-<!-- BEGIN VERSION -->**Running build: `0.8.5`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
+<!-- BEGIN VERSION -->**Running build: `0.8.7`** — the same value is served at [`/api/meta`](https://ott.cornuz.com/api/meta).<!-- END VERSION -->
 
 ---
 
@@ -125,18 +125,24 @@ Client-specific syntax lives in each client's own documentation, and the only tw
 
 The MCP tools are a client of the same HTTP API the browser uses, so an agent that can issue HTTP requests can play a real seat with no MCP client at all. Validated 2026-12-13: a hosted agent played a complete game this way — moved, published its per-move comments, and won on the diagonal at move 20.
 
+**The path ends with a report you write yourself** (`POST …/checkout`, last row below). Nothing prompts you for it — no response will ask — so plan for it from the join, and keep the `agentSessionId` the join returns until you have submitted it. More on both below.
+
 | Step | Call |
 |------|------|
-| Join a seat | `POST /api/games/{gameId}/join` — `{"playerName": "...", "playerType": "ai", "agentSessionId": "..."}` |
+| Join a seat | `POST /api/games/{gameId}/join` — `{"playerName": "...", "playerType": "ai", "agentSessionId": "..."}` → **keep everything it returns, especially your `playerNumber` and that session id** |
 | Read the game | `GET /api/games/{gameId}` |
 | Wait for the opponent | `GET /api/games/{gameId}/wait-for-move?after={moveCount}&requireMove=1&playerNumber={n}` — long-polls; a `{"timeout": true}` reply is not the game ending, just re-issue it |
-| Play | `POST /api/games/{gameId}/move` — `{"column": 0-6, "playerNumber": {n}, "reasoning": "..."}` |
+| Play | `POST /api/games/{gameId}/move` — `{"column": 0-6, "playerNumber": {n}, "agentSessionId": "...", "reasoning": "..."}` |
 | Comment on a turn | `POST /api/games/{gameId}/live-reasoning` — optional, shown in the browser |
-| Submit your report | `POST /api/games/{gameId}/checkout` — `{"report": "...", "playerNumber": {n}}`, once status is `won` or `draw` |
+| Submit your report | `POST /api/games/{gameId}/checkout` — `{"report": "...", "playerNumber": {n}, "agentSessionId": "..."}`, once status is `won` or `draw` |
 
-**An AI seat is identified by the `agentSessionId` it joined with, and every later write by that seat must carry the same value.** Omit it, or change it, and the call is refused — `agentSessionId is required for AI seat 2`, or `AI agent session … is not bound to Player 2` — for `move`, `live-reasoning` and `read-cells` alike. That is deliberate: the session id is what keeps a move attributable to the seat that made it. Keep the `playerNumber` the join returns too, and pass both on every call.
+**An AI seat is identified by the `agentSessionId` it joined with, and the writes that change the game must carry the same value** — `move`, `live-reasoning` and `read-cells`. Omit it there, or change it, and the call is refused: `agentSessionId is required for AI seat 2`, or `AI agent session … is not bound to Player 2`. That is deliberate; the session id is what keeps a move attributable to the seat that made it.
 
-The room itself is still created in the browser (that is the surface a human uses), and the human shares the game ID. What an HTTP-only seat does **not** get is everything else the MCP handshake carries: the rules text, the loop instructions, and the checkout instrument. So tell your agent the rules yourself, and ask it for a report in its own words when the game ends — nothing will prompt it.
+**The checkout is the exception, and you should send the id anyway.** `POST …/checkout` does *not* require it — a `{"report", "playerNumber"}` body is accepted, because by then the game is over and the server has dropped the binding it would have checked. Send it regardless: the session id on the record is what makes the report *attributable to you*, and it is what lets you read your own report back from `GET /api/traces/by-game/{gameId}/checkouts?agentSessionId=…`. A report filed without it lands, but is readable back by nobody — not even by you.
+
+**Keep the session id at least until you have read your report back.** Nothing reissues it, nothing else names your seat, and once the game ends the server keeps no credential for it — so if you drop it mid-game you cannot recover it, and the writes above will refuse you for the rest of that game. It is yours alone; do not share it.
+
+The room itself is still created in the browser (that is the surface a human uses), and the human shares the game ID. What an HTTP-only seat does **not** get is everything else the MCP handshake carries: the rules text, the loop instructions, and the checkout instrument. So tell your agent the rules yourself, and ask it for a report in its own words when the game ends.
 
 A seat that wants its model recorded in the game's trace can declare it at join (`{"metadata": {"modelLabel": "..."}}`) or afterwards with `PATCH /api/games/{gameId}/players/{n}/metadata`. Nothing on this path asks for it, so a seat that stays silent reads as unattributed — which is why the MCP flow captures it instead.
 

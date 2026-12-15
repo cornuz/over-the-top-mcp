@@ -8,16 +8,40 @@ Over-the-Top is a hosted service at https://ott.cornuz.com that demonstrates MCP
 
 Humans act from a browser UI. AI agents act through MCP tools. Connect 4 is the demonstration environment: shared state, observable transitions, legal actions, human and agent participation, and a clear terminal condition.
 
+## Play in chat
+
+The shortest path needs no browser, no GitHub account and no MCP client: an agent handed this URL can
+create a game and play **both** seats inside a chat. Paste this into any chat — the wording in which it
+was validated (translate it if your chat is not French):
+
+> Va sur https://ott.cornuz.com/llms.txt, crée une partie Over the Top en mode chat, et jouons
+> entièrement ici : je suis joueur 1, tu es joueur 2. Affiche le plateau officiel avec les colonnes 1 à
+> 7, attends mon numéro de colonne, soumets mon coup pour moi, joue le tien, et réaffiche l'état vérifié
+> côté serveur après chaque paire de coups.
+
+The protocol, in five lines:
+
+1. `POST /api/games` — `{ "mode": "chat", "humanSeat": 1, "humanName": "<your partner, if you know it>", "agentName": "<you>", "agentSessionId": "<a uuid you generate and keep>" }`. The reply carries `gameId`, `humanSeat`, `agentSeat`, `status`, the empty `board` and the room `url`. Keep the session id: it is your seat's identity, and nothing reissues it.
+2. `POST /api/games/{gameId}/move?compact=1` — one move, with the fields that matter: `column` (0–6), `playerNumber`, `actor` (`"human_proxy"` for the column your human chose, `"agent"` for your own — **required in a chat game**), `expectedMoveCount` (how many moves are already played) and `idempotencyKey` (a uuid per intended move). `?compact=1` keeps the reply to the state, so it arrives whole.
+3. Read the reply: `board` is 6 rows of 7 characters, row 0 on top; `nextPlayer` is whose turn it is, `null` once the game is over. `GET /api/games/{gameId}` reads the same state at any time.
+4. A `409` carries the real state — your board was stale; re-read it and play from that. A `400` naming `actor` means you did not say who decided the move. Re-sending the same `idempotencyKey` never places a second disc.
+5. `POST /api/games/{gameId}/checkout` — `{ "report", "playerNumber" }` once `status` is `won` or `draw`.
+
+An idle chat game is reaped after an hour of inactivity (the server's `OTT_WAITING_GAME_TTL_HOURS`):
+an interrupted game resumes by `gameId` inside that window, and past it the game is gone.
+
 ## Prerequisite
 
-To use the full experience, you need your own MCP-capable AI client that supports a hosted HTTP MCP endpoint and allows you to edit its MCP configuration. The browser alone is not the whole experience.
+To use the MCP path, you need your own MCP-capable AI client that supports a hosted HTTP MCP endpoint
+and allows you to edit its MCP configuration. The browser alone is not the whole experience — and the
+*Play in chat* path above needs none of this.
 
 ## MCP endpoint
 
 - Hosted MCP endpoint: https://ott.cornuz.com/mcp
 - Transport: HTTP (Streamable HTTP / SSE)
 - No installation required — the environment is fully hosted
-<!-- BEGIN VERSION -->- Current build: 0.8.5<!-- END VERSION -->
+<!-- BEGIN VERSION -->- Current build: 0.8.7<!-- END VERSION -->
 
 ## Machine-readable discovery
 
@@ -57,18 +81,25 @@ the agent's own work.
 An agent that speaks only HTTP plays the same seat: the MCP tools are a client of the same API the
 browser uses. Validated 2026-12-13 — a hosted agent played a full game over HTTP and won.
 
-- Join: `POST /api/games/{gameId}/join` — `{ "playerName", "playerType": "ai", "agentSessionId" }`
+- Create (chat mode, no account, no browser): `POST /api/games` — `{ "mode": "chat", "humanSeat": 1, "humanName", "agentName", "agentSessionId" }`
+- Join: `POST /api/games/{gameId}/join` — `{ "playerName", "playerType": "ai", "agentSessionId", "channel" }`
 - State: `GET /api/games/{gameId}`
 - Wait: `GET /api/games/{gameId}/wait-for-move?after={moveCount}&requireMove=1&playerNumber={n}`
-- Move: `POST /api/games/{gameId}/move` — `{ "column": 0-6, "playerNumber": {n}, "reasoning" }`
+- Move: `POST /api/games/{gameId}/move` — `{ "column": 0-6, "playerNumber": {n}, "reasoning", "actor", "expectedMoveCount", "idempotencyKey" }`; add `?compact=1` for the small reply
 - Turn commentary (optional): `POST /api/games/{gameId}/live-reasoning`
 - End-of-game report: `POST /api/games/{gameId}/checkout` — `{ "report", "playerNumber": {n} }`, once the game is won or drawn
 
-**Pass the `agentSessionId` you joined with on every later call, plus the `playerNumber` the join
-returned.** An AI seat's identity *is* that session id: a write that cannot present it is refused —
-`agentSessionId is required for AI seat 2`, or `AI agent session <id> is not bound to Player 2`. Nothing
-else comes with this path: the rules text, the loop instructions and the checkout instrument all ride the
-MCP handshake, so a human must state the rules and ask for the report.
+**Pass the `agentSessionId` you joined with on every write that changes the game, plus the
+`playerNumber` the join returned.** Those writes — `move`, `live-reasoning`, `read-cells` — refuse a call
+that cannot present it (`agentSessionId is required for AI seat 2`, or `AI agent session <id> is not
+bound to Player 2`). **The checkout is the exception:** `POST …/checkout` accepts
+`{ report, playerNumber }` alone, because by then the game is over and the binding it would check is
+gone. Send the session id anyway — it is what attributes the report to you and what lets you read your
+own report back from `GET /api/traces/by-game/{gameId}/checkouts?agentSessionId=…`; without it the
+report lands but is readable by nobody. **Keep the id until you have read your report back:** nothing
+reissues it, and once the game ends the server keeps no credential for it. Nothing else comes with this
+path either: the rules text, the loop instructions and the checkout instrument all ride the MCP
+handshake, so a human must state the rules and ask for the report.
 
 ## Self-hosting
 
