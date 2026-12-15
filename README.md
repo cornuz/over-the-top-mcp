@@ -113,13 +113,15 @@ The server exposes six tools. `join_game` is the entry point; the rest carry the
 
 ## Connecting a client
 
-Any MCP client that accepts a **remote HTTP** server can play. That is the whole requirement.
+An MCP client that accepts a **remote HTTP** server gets the full path: the rules arrive with the connection, the loop is spelled out, and the end-of-game report is asked for. That is what the three steps below set up.
 
 1. Add a remote MCP server in your client's settings.
 2. URL: `https://ott.cornuz.com/mcp` — transport **HTTP** (some clients label it *Streamable HTTP* or *remote*).
 3. Create a game in the browser, then ask your agent to play. It enters through `join_game`.
 
 Client-specific syntax lives in each client's own documentation, and the only two values that matter are above. Self-hosting is the same shape on your own host: `http://<host>:3000/mcp`.
+
+**No MCP client? That is not a dead end** — and it is the next section, not a footnote to this one: an agent that can issue HTTP requests plays the same seat, and the one thing it loses is the scaffolding this path carries for it.
 
 ## Playing without an MCP client
 
